@@ -1,54 +1,175 @@
-# Kubernetes Monitoring Dashboard
+[![Header](https://capsule-render.vercel.app/api?type=waving&color=0:2496ED,100:326CE5&height=230&section=header&text=K8s%20Monitoring%20Dashboard&fontSize=38&fontColor=ffffff&animation=fadeIn&textAlignY=33&desc=Java%20%C2%B7%20Prometheus%20%C2%B7%20Grafana%20%C2%B7%20Kubernetes&descAlignY=63&descSize=16)](#)
 
-A basic but realistic monitoring setup for a Kubernetes workload: a Java
-(Spring Boot) service instrumented with Micrometer, scraped by Prometheus,
-visualized in Grafana, with alerting rules for pod/cluster health.
 
-## Architecture
+<div align="center">
 
+[![Typing SVG](https://readme-typing-svg.demolab.com?font=Fira+Code&size=20&pause=1000&color=36BCF7&center=true&vCenter=true&width=600&lines=Cluster+Health+Monitoring;Pod-Level+Observability;Prometheus+Alerting+Rules;Built+with+Java+%2B+Spring+Boot)](https://git.io/typing-svg)
+
+![Java](https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.3-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+</div>
+
+A basic but realistic monitoring setup for a Kubernetes workload: a Java (Spring Boot) service instrumented with Micrometer, scraped by Prometheus, visualized in Grafana, with alerting rules for pod and cluster health.
+
+---
+
+## 📑 Table of Contents
+
+- [✨ Features](#-features)
+- [🏗️ Architecture](#️-architecture)
+- [🛠️ Tech Stack](#️-tech-stack)
+- [📸 Screenshots](#-screenshots)
+- [🚀 Quick Start](#-quick-start)
+- [📁 Project Structure](#-project-structure)
+- [🔔 Alerting Rules](#-alerting-rules)
+- [🧪 Testing the Alerts](#-testing-the-alerts)
+- [🗺️ Roadmap](#️-roadmap)
+- [👤 Author](#-author)
+
+---
+
+## ✨ Features
+
+- 📊 **Cluster Health** — node count/status, pod phase breakdown, cluster-wide CPU & memory, fed by `kube-state-metrics` and `node-exporter`
+- 🩺 **Pod Monitoring** — per-pod CPU, memory, restarts, and status, plus real application metrics (request rate, p95 latency, error rate)
+- 🚨 **Alerting** — Prometheus rules for crash-looping pods, not-ready pods/nodes, replica mismatches, resource saturation, and high app error rate
+- 🐳 **Two ways to run it** — a one-command local demo (`docker compose`) with no cluster needed, or a full Kubernetes deployment with the Prometheus Operator
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    subgraph Cluster["Kubernetes Cluster"]
+        A["Java App Pods (x3)<br/>Spring Boot + Micrometer"] -->|"/actuator/prometheus"| P[Prometheus]
+        KSM[kube-state-metrics] --> P
+        NE[node-exporter] --> P
+    end
+    P -->|evaluates rules| AM[Alertmanager]
+    AM -->|notifies| Notify[Slack / Email]
+    P --> G[Grafana]
+    G --> D1[Cluster Health Dashboard]
+    G --> D2[Pod Monitoring Dashboard]
 ```
-                 ┌─────────────────────────┐
-                 │   k8s-monitor-app pod    │  x3 replicas
-                 │  (Spring Boot + Actuator)│
-                 │  /actuator/prometheus    │
-                 └────────────┬─────────────┘
-                              │ scraped every 15s
-                              ▼
-   kube-state-metrics ──▶ ┌──────────────┐ ◀── node-exporter
-   (pod/deployment/node      │  Prometheus  │     (node CPU/mem)
-    object state)            └──────┬───────┘
-                                     │ evaluates alert rules
-                                     ▼
-                              ┌──────────────┐
-                              │ Alertmanager │ ──▶ Slack/email (you configure)
-                              └──────────────┘
-                                     │
-                                     ▼
-                              ┌──────────────┐
-                              │   Grafana    │ ──▶ Cluster Health dashboard
-                              │              │ ──▶ Pod Monitoring dashboard
-                              └──────────────┘
-```
 
-- **kube-state-metrics** and **node-exporter** (installed as part of the
-  `kube-prometheus-stack` Helm chart) provide the *infrastructure* metrics:
-  pod status, restarts, node CPU/memory, deployment replica counts.
-- The **Java app** provides *application* metrics: request rate, error
-  rate, order-processing latency (p50/p95/p99) — the kind of thing you'd
-  actually care about for a real service, not just "is the pod up."
+- **kube-state-metrics** + **node-exporter** provide infrastructure metrics: pod status, restarts, node CPU/memory, deployment replica counts.
+- The **Java app** provides application metrics: request rate, error rate, order-processing latency (p50/p95/p99).
 - **Grafana** ties both together into two dashboards.
-- **Prometheus alerting rules** fire on crash-looping pods, not-ready pods,
-  not-ready nodes, high CPU/memory, and high application error rate.
+- **Prometheus alerting rules** fire on crash-looping pods, not-ready pods/nodes, high resource usage, and high application error rate.
 
-## Tech stack
+## 🛠️ Tech Stack
 
-- Java 17, Spring Boot 3.3, Micrometer + `micrometer-registry-prometheus`
-- Prometheus, Alertmanager (via `kube-prometheus-stack` Helm chart)
-- Grafana (2 dashboards, JSON-defined)
-- Kubernetes (Deployment, Service, ServiceMonitor, PrometheusRule)
-- Docker (multi-stage build)
+| Layer | Technology |
+|---|---|
+| Application | Java 17, Spring Boot 3.3, Micrometer |
+| Metrics | Prometheus exposition format via `micrometer-registry-prometheus` |
+| Monitoring | Prometheus, Alertmanager (via `kube-prometheus-stack` Helm chart) |
+| Visualization | Grafana (2 JSON-defined dashboards) |
+| Orchestration | Kubernetes — Deployment, Service, ServiceMonitor, PrometheusRule |
+| Containerization | Docker (multi-stage build) |
 
-## Project layout
+## 📸 Screenshots
+
+<!-- Replace these with your own screenshots from docs/screenshots/ -->
+
+## 📸 Screenshots
+
+<table>
+<tr>
+<td width="50%">
+<h4 align="center">🔐 Login Page</h4>
+<img src="./img/Screenshot%20(545).png"/>
+</td>
+<td width="50%">
+<h4 align="center">📊 Dashboard</h4>
+<img src="./img/Screenshot%20(546).png"/>
+</td>
+</tr>
+
+<tr>
+<td>
+<h4 align="center">🔥 Prometheus Metrics</h4>
+<img src="./img/Screenshot%20(548).png"/>
+</td>
+<td>
+<h4 align="center">🎯 Prometheus Targets</h4>
+<img src="./img/Screenshot%20(549).png"/>
+</td>
+</tr>
+
+<tr>
+<td>
+<h4 align="center">☸️ Kubernetes Monitoring</h4>
+<img src="./img/Screenshot%20(550).png"/>
+</td>
+<td>
+<h4 align="center">📈 Metrics Visualization</h4>
+<img src="./img/Screenshot%20(551).png"/>
+</td>
+</tr>
+
+<tr>
+<td>
+<h4 align="center">🚀 Performance Dashboard</h4>
+<img src="./img/Screenshot%20(552).png"/>
+</td>
+<td>
+<h4 align="center">📉 Resource Health Monitoring</h4>
+<img src="./img/Screenshot%20(553).png"/>
+</td>
+</tr>
+</table>
+
+
+## 🚀 Quick Start
+
+### Option A — Local demo (no cluster needed)
+
+```bash
+cd local-dev
+docker compose up --build
+```
+
+Generate some traffic so the dashboards have data:
+
+```bash
+curl -X POST http://localhost:8080/api/load/100
+```
+
+| Service | URL | Login |
+|---|---|---|
+| Grafana | http://localhost:3000 | `admin` / `admin` |
+| Prometheus | http://localhost:9090 | — |
+| App metrics | http://localhost:8080/actuator/prometheus | — |
+
+> Cluster-level panels will show "No data" here — there's no real cluster in this mode. See Option B for the full picture.
+
+### Option B — Full Kubernetes deployment
+
+```bash
+# 1. Build & push the image
+docker build -t <your-dockerhub-username>/k8s-monitor-app:latest ./app
+docker push <your-dockerhub-username>/k8s-monitor-app:latest
+
+# 2. Install kube-prometheus-stack
+helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+helm install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
+  -n monitoring --create-namespace \
+  -f monitoring/helm-values-kube-prometheus-stack.yaml
+
+# 3. Deploy the app + monitoring config
+kubectl apply -f k8s/namespace.yaml
+kubectl apply -f k8s/deployment.yaml
+kubectl apply -f k8s/service.yaml
+kubectl apply -f k8s/servicemonitor.yaml
+kubectl apply -f monitoring/alert-rules.yaml
+```
+
+## 📁 Project Structure
 
 ```
 app/                    Spring Boot service — the thing being monitored
@@ -56,110 +177,44 @@ k8s/                     Deployment, Service, ServiceMonitor manifests
 monitoring/              Helm values for kube-prometheus-stack + alert rules
 grafana-dashboards/      Cluster Health & Pod Monitoring dashboard JSON
 local-dev/               docker-compose quickstart (no cluster needed)
-docs/                    Demo script + interview prep notes
+docs/                    Demo script + screenshots
 ```
 
-## Option A — Local quickstart (no Kubernetes cluster needed)
+## 🔔 Alerting Rules
 
-Good for verifying the metrics pipeline end-to-end and recording a demo.
+| Alert | Trigger | Severity |
+|---|---|---|
+| `PodCrashLooping` | >3 restarts in 15m | 🔴 Critical |
+| `PodNotReady` | Pod not ready for 5m | 🟡 Warning |
+| `DeploymentReplicasMismatch` | Desired ≠ available replicas for 10m | 🟡 Warning |
+| `HighPodMemoryUsage` | >85% of memory limit for 10m | 🟡 Warning |
+| `HighPodCPUUsage` | >85% of CPU limit for 10m | 🟡 Warning |
+| `NodeNotReady` | Node NotReady for 5m | 🔴 Critical |
+| `HighOrderFailureRate` | >20% app error rate for 5m | 🟡 Warning |
 
-```bash
-cd local-dev
-docker compose up --build
-
-# generate some sample traffic so the dashboards have data
-curl -X POST http://localhost:8080/api/load/100
-
-# Grafana: http://localhost:3000  (admin / admin)
-# Prometheus: http://localhost:9090
-```
-
-The **Pod Monitoring** dashboard's application panels (request rate, p95
-latency, orders created/failed) will populate immediately. The
-**Cluster Health** dashboard will be mostly empty here — there's no real
-cluster, so there's no kube-state-metrics/node-exporter data. That's
-expected; it's what Option B is for.
-
-## Option B — Full Kubernetes deployment
-
-Requires a cluster (kind, minikube, or a real one) and Helm.
+## 🧪 Testing the Alerts
 
 ```bash
-# 1. Create a local cluster if you don't have one
-kind create cluster --name k8s-monitor
-
-# 2. Build & push the app image (replace with your registry)
-docker build -t <YOUR_DOCKERHUB_USERNAME>/k8s-monitor-app:latest ./app
-docker push <YOUR_DOCKERHUB_USERNAME>/k8s-monitor-app:latest
-# If using kind, you can instead load it directly without pushing:
-# kind load docker-image <YOUR_DOCKERHUB_USERNAME>/k8s-monitor-app:latest --name k8s-monitor
-
-# 3. Update the image reference in k8s/deployment.yaml to match what you built
-
-# 4. Install kube-prometheus-stack (Prometheus + Grafana + Alertmanager +
-#    kube-state-metrics + node-exporter)
-helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm repo update
-helm install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
-  -n monitoring --create-namespace \
-  -f monitoring/helm-values-kube-prometheus-stack.yaml
-
-# 5. Deploy the app + scrape config + alert rules
-kubectl apply -f k8s/namespace.yaml
-kubectl apply -f k8s/deployment.yaml
-kubectl apply -f k8s/service.yaml
-kubectl apply -f k8s/servicemonitor.yaml
-kubectl apply -f monitoring/alert-rules.yaml
-
-# 6. Generate some traffic
-kubectl -n k8s-monitor port-forward svc/k8s-monitor-app 8080:8080 &
-curl -X POST http://localhost:8080/api/load/100
-
-# 7. Open Grafana
-kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80
-# http://localhost:3000  (admin / changeme, or whatever you set in helm values)
-# Dashboards aren't auto-imported here — import the two JSON files from
-# grafana-dashboards/ manually via Grafana's "Import dashboard" screen,
-# or add a ConfigMap-based dashboard sidecar if you want it automated.
-```
-
-## Testing the alerting
-
-The easiest way to see an alert actually fire:
-
-```bash
-# Force restarts to trigger PodCrashLooping
+# Force restarts → triggers PodCrashLooping
 kubectl -n k8s-monitor delete pod -l app=k8s-monitor-app --grace-period=0 --force
 
-# Or scale to 0 to trigger PodNotReady / DeploymentReplicasMismatch
+# Scale to zero → triggers PodNotReady / DeploymentReplicasMismatch
 kubectl -n k8s-monitor scale deployment k8s-monitor-app --replicas=0
 ```
 
-Check firing alerts in Prometheus's Alerts tab (port-forward `9090`) or in
-Alertmanager (port-forward the `kube-prometheus-stack-alertmanager` service).
+Watch alerts move from inactive → pending → firing in the Prometheus **Alerts** tab.
 
-## What's verified vs. what you should verify yourself
+## 🗺️ Roadmap
 
-I wrote and reviewed all of this carefully, but I don't have a live
-Kubernetes cluster, Prometheus, or Grafana instance to actually run it
-against in this environment — and Maven Central isn't reachable from my
-sandbox, so I couldn't run `mvn package` either. Before you put this on
-your resume, actually run it (Option A first, it's the fastest sanity
-check) and fix anything that doesn't match your environment — chart
-version numbers, image names, and exact Grafana panel rendering are the
-most likely things to need a small tweak.
+- [ ] Automate Grafana dashboard provisioning on the full K8s deployment (ConfigMap sidecar)
+- [ ] Wire Alertmanager to a real Slack/email receiver
+- [ ] Add a GitHub Actions CI workflow to build & test the Java app on push
 
-## Resume bullet ideas (only use what you've actually verified)
+## 👤 Author
 
-- Built a Java/Spring Boot microservice instrumented with Micrometer,
-  exposing custom business metrics (request latency percentiles, error
-  rate) alongside JVM metrics via the Prometheus exposition format.
-- Deployed to Kubernetes with Prometheus Operator (ServiceMonitor,
-  PrometheusRule CRDs) for automatic service discovery and alerting.
-- Designed two Grafana dashboards (cluster-level via kube-state-metrics/
-  node-exporter, and application-level via custom app metrics) and
-  alerting rules for pod crash-looping, node health, and resource
-  saturation.
+**Om Anand Dubey**
 
-See `docs/interview-prep.md` for likely interview questions on this
-project and how to answer them honestly.
+
+---
+
+[![Footer](https://capsule-render.vercel.app/api?type=waving&color=0:326CE5,100:2496ED&height=120&section=footer)](#)
