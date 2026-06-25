@@ -76,7 +76,7 @@ flowchart LR
 
 <!-- Replace these with your own screenshots from docs/screenshots/ -->
 
-## 📸 Screenshots
+
 
 <table>
 <tr>
